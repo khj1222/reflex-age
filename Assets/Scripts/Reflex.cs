@@ -99,7 +99,7 @@ namespace Reflex
             switch (_s)
             {
                 case S.Wait:
-                    if (click) { _false++; _s = S.TooSoon; _until = now + 0.9f; NoPlan(); Sfx.Play(Sfx.Lose, 0.5f); }
+                    if (click) { _false++; _s = S.TooSoon; _until = now + 0.9f; NoPlan(); Sfx.Play(Sfx.Lose, 0.5f); g.Shake(14f); }
                     else if (now >= _until) { _s = S.Go; _goAt = now; Sfx.Play(Sfx.Fix, 0.35f); }
                     break;
                 case S.Go:
@@ -109,6 +109,7 @@ namespace Reflex
                         _rts.Add(_lastRt); _trial++;
                         _s = S.Shown; _until = now + 0.65f; NoPlan();
                         Sfx.Play(Sfx.Hit, 0.6f);
+                        if (click) g.Burst(Area.center, _lastRt < 0.25f ? Pal.Gold : Color.white, 260f);
                     }
                     break;
                 case S.Shown:
@@ -159,7 +160,7 @@ namespace Reflex
         public override string Name => "FLICK";
         public override string Hint => "Click each target as fast as you can";
         const int Count = 8; const float R = 48f;
-        int _i, _miss; float _shownAt, _sum; Vector2 _pos; float _pop;
+        int _i, _miss; float _shownAt, _sum; Vector2 _pos;
 
         public override void Begin(Game g) { _i = 0; _miss = 0; _sum = 0; Next(g, g.Now); }
 
@@ -182,14 +183,15 @@ namespace Reflex
             if (!click) return;
             if ((p - _pos).magnitude <= R * 1.15f)
             {
-                _sum += now - _shownAt; _i++; _pop = 0.15f;
+                _sum += now - _shownAt; _i++;
                 Sfx.Play(Sfx.Hit, 0.7f);
+                g.Burst(_pos, Pal.Gold, 110f);
                 if (_i >= Count) { Finish(); return; }
                 Next(g, now);
             }
             else
             {
-                _miss++;
+                _miss++; g.Shake(6f);
                 var b = g.Bot;
                 if (b != null) Plan(now + Mathf.Max(0.15f, g.Gauss(b.Aim * 0.5f, b.AimSd)), _pos);
             }
@@ -254,8 +256,8 @@ namespace Reflex
             bool go = _go[_i];
             if (click)
             {
-                if (go) { _correct++; _hits++; _rtSum += now - _shownAt; Feedback($"{(now - _shownAt) * 1000:0} ms", Pal.Go, now); Sfx.Play(Sfx.Hit, 0.6f); }
-                else { Feedback("FAKE!", Pal.Stop, now); Sfx.Play(Sfx.Lose, 0.5f); }
+                if (go) { _correct++; _hits++; _rtSum += now - _shownAt; Feedback($"{(now - _shownAt) * 1000:0} ms", Pal.Go, now); Sfx.Play(Sfx.Hit, 0.6f); g.Burst(new Vector2(960, 550), Pal.Go, 230f); }
+                else { Feedback("FAKE!", Pal.Stop, now); Sfx.Play(Sfx.Lose, 0.5f); g.Shake(14f); }
                 Advance(g, now);
             }
             else if (now >= _until)
@@ -337,6 +339,7 @@ namespace Reflex
                 _pause = now + 0.6f;
                 NoPlan();
                 Sfx.Play(_lastErr < 0.02f ? Sfx.Fix : Sfx.Hit, 0.6f);
+                g.Burst(new Vector2(_lastXAtClick, 550), _lastErr < 0.02f ? Pal.Gold : Color.white, _lastErr < 0.02f ? 160f : 90f);
             }
         }
 
@@ -405,14 +408,16 @@ namespace Reflex
                 if (!Cell(k).Contains(p)) continue;
                 if (k == _odd)
                 {
-                    _sum += now - _shownAt; _r++;
+                    _sum += now - _shownAt;
+                    g.Burst(Cell(k).center, Pal.Gold, Cell(k).width * 0.9f);
+                    _r++;
                     Sfx.Play(Sfx.Hit, 0.7f);
                     if (_r >= Rounds) { Finish(); return; }
                     Next(g, now);
                 }
                 else
                 {
-                    _wrong++; _sum += 0.7f; _flash = now + 0.25f;
+                    _wrong++; _sum += 0.7f; _flash = now + 0.25f; g.Shake(8f);
                     Sfx.Play(Sfx.Lose, 0.4f);
                     var b = g.Bot;
                     if (b != null) Plan(now + Mathf.Max(0.3f, g.Gauss(b.Find * 0.5f, b.FindSd)), Cell(_odd).center);
@@ -465,8 +470,15 @@ namespace Reflex
         System.Random _rng = new System.Random();
         float _quitHold;
 
-        internal GUIStyle Huge, Big, Mid, Small, Center;
-        Texture2D _disc;
+        internal GUIStyle Huge, Giant, Big, Mid, Small, Center;
+        Texture2D _disc, _ring, _sky, _soft;
+
+        // juice: hit bursts, screen shake, result reveal
+        struct Fx { public Vector2 P; public float T0, R; public Color C; }
+        const float FxLife = 0.45f, RevealAt = 1.1f;
+        readonly List<Fx> _fx = new List<Fx>();
+        float _shakeUntil, _shakeAmp; Vector2 _shake;
+        float _resultAt; bool _revealed, _newBest;
         float _scale; Vector2 _offset;
 
         void Awake()
@@ -493,7 +505,28 @@ namespace Reflex
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Pal.Bg;
             _disc = MakeDisc(128);
+            _ring = MakeRing(128, 0.16f);
+            _sky = MakeSky(256);
+            _soft = MakeSoft(128);
         }
+
+        /// Disc with a soft radial falloff, for clouds.
+        static Texture2D MakeSoft(int n)
+        {
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            float r = n / 2f;
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float d = Mathf.Clamp01(new Vector2(x + 0.5f - r, y + 0.5f - r).magnitude / r);
+                    t.SetPixel(x, y, new Color(1, 1, 1, Mathf.SmoothStep(1f, 0f, d)));
+                }
+            t.Apply();
+            return t;
+        }
+
+        internal void Burst(Vector2 p, Color c, float r) { if (_fx.Count < 32) _fx.Add(new Fx { P = p, T0 = Now, R = r, C = c }); }
+        internal void Shake(float amp) { _shakeAmp = amp; _shakeUntil = Now + 0.25f; }
 
         // ---- helpers for tests
         internal float Rand(float a, float b) => a + (float)_rng.NextDouble() * (b - a);
@@ -518,6 +551,36 @@ namespace Reflex
             return t;
         }
 
+        static Texture2D MakeRing(int n, float thick)
+        {
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            float r = n / 2f, w = r * thick;
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float d = new Vector2(x + 0.5f - r, y + 0.5f - r).magnitude;
+                    t.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(r - d) * Mathf.Clamp01(d - (r - w))));
+                }
+            t.Apply();
+            return t;
+        }
+
+        /// Vertical night-to-dawn sky. Row 0 is the bottom of the screen.
+        static Texture2D MakeSky(int h)
+        {
+            var t = new Texture2D(1, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var top = new Color(0.03f, 0.05f, 0.11f);
+            var mid = new Color(0.06f, 0.11f, 0.22f);
+            var low = new Color(0.10f, 0.22f, 0.36f);
+            for (int y = 0; y < h; y++)
+            {
+                float k = y / (h - 1f);
+                t.SetPixel(0, y, k < 0.35f ? Color.Lerp(low, mid, k / 0.35f) : Color.Lerp(mid, top, (k - 0.35f) / 0.65f));
+            }
+            t.Apply();
+            return t;
+        }
+
         // ---- flow
 
         void StartRun()
@@ -537,9 +600,11 @@ namespace Reflex
             _mean = sum / _tests.Length;
             _score = Mathf.RoundToInt(_mean * 1000f);
             _age = Mathf.Clamp(Mathf.RoundToInt(18f + (1f - _mean) * 45f), 16, 75);
+            _newBest = _board.CountToday() > 0 && _score > _board.Top(Leaderboard.Today, 1)[0].score;
             _lastRank = _board.RankFor(_score);
             ToStage(Stage.Result);
-            Sfx.Play(Sfx.Win, 0.8f);
+            _resultAt = Now; _revealed = false;
+            Sfx.Play(Sfx.Fix, 0.5f);
             if (_auto)
             {
                 var parts = new List<string>();
@@ -602,7 +667,8 @@ namespace Reflex
         {
             switch (_shotStage)
             {
-                case "result": return _stage == Stage.Result && Now - _stageAt > 0.5f;
+                case "result": return _stage == Stage.Result && Now - _resultAt > RevealAt + 0.8f;
+                case "title": return _stage == Stage.Title && _round > 0 && Now - _stageAt > 0.5f;
                 default: // test index, e.g. "2"
                     return _stage == Stage.Test && _tests != null && _ti.ToString() == _shotStage && Now - _stageAt > 1.2f;
             }
@@ -611,6 +677,13 @@ namespace Reflex
         void Step(float dt)
         {
             Now += dt;
+            for (int i = _fx.Count - 1; i >= 0; i--) if (Now - _fx[i].T0 > FxLife) _fx.RemoveAt(i);
+            if (_stage == Stage.Result && !_revealed && Now - _resultAt > RevealAt)
+            {
+                _revealed = true;
+                Sfx.Play(Sfx.Win, 0.8f);
+                Burst(new Vector2(520, 200), Pal.Gold, 420f);
+            }
             bool click = GetClick(out var p);
             switch (_stage)
             {
@@ -641,7 +714,7 @@ namespace Reflex
             float since = Now - _stageAt;
             if (_auto)
             {
-                if (since > (_shotPath != null ? 2f : 0.5f))
+                if (since > (_shotPath != null ? RevealAt + 1.5f : 0.5f))
                 {
                     if (!_saved) SaveScore("BOT");
                     if (_round >= _autoRounds) { Debug.Log("[AUTO] done"); Application.Quit(); return; }
@@ -688,7 +761,7 @@ namespace Reflex
             GUI.Label(vr, s, st);
         }
 
-        Rect V(Rect r) => new Rect(_offset.x + r.x * _scale, _offset.y + r.y * _scale, r.width * _scale, r.height * _scale);
+        Rect V(Rect r) => new Rect(_offset.x + _shake.x + r.x * _scale, _offset.y + _shake.y + r.y * _scale, r.width * _scale, r.height * _scale);
 
         void Styles()
         {
@@ -697,6 +770,7 @@ namespace Reflex
             int f(float px) => Mathf.Max(8, Mathf.RoundToInt(px * _scale));
             if (Huge != null && Huge.fontSize == f(120)) return;
             Huge = new GUIStyle(GUI.skin.label) { fontSize = f(120), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            Giant = new GUIStyle(Huge) { fontSize = f(240) };
             Big = new GUIStyle(GUI.skin.label) { fontSize = f(64), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             Mid = new GUIStyle(GUI.skin.label) { fontSize = f(38), alignment = TextAnchor.MiddleCenter };
             Small = new GUIStyle(GUI.skin.label) { fontSize = f(28), alignment = TextAnchor.MiddleLeft };
@@ -707,6 +781,9 @@ namespace Reflex
         {
             Styles();
             _overButton = false;
+            DrawSky();
+            float sk = Mathf.Clamp01((_shakeUntil - Now) / 0.25f);
+            _shake = sk > 0 ? new Vector2(Mathf.Sin(Now * 97f), Mathf.Cos(Now * 83f)) * _shakeAmp * sk * _scale : Vector2.zero;
             switch (_stage)
             {
                 case Stage.Title: DrawTitle(); break;
@@ -714,6 +791,44 @@ namespace Reflex
                 case Stage.Test: _tests[_ti].Draw(this, Now); DrawHeader(); break;
                 case Stage.Result: DrawResult(); break;
             }
+            DrawFx();
+        }
+
+        /// Night sky with slow drifting clouds (real time, so the title screen moves while idle = attract mode).
+        void DrawSky()
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), _sky);
+            var old = GUI.color;
+            float t = Time.time;
+            for (int i = 0; i < 7; i++)
+            {
+                float s = 110f + (i * 53f) % 120f;
+                float x = Mathf.Repeat(i * 431f + t * (14f + i * 6f), 2500f) - 300f;
+                float y = 120f + (i * 173f) % 860f;
+                GUI.color = new Color(0.75f, 0.9f, 1f, 0.09f);
+                for (int k = 0; k < 4; k++)
+                {
+                    float ox = (k - 1.5f) * s * 0.55f, oy = k % 2 == 0 ? 0 : -s * 0.25f, rr = s * (k == 1 || k == 2 ? 0.75f : 0.55f);
+                    var r = new Rect(x + ox - rr, y + oy - rr, rr * 2, rr * 2);
+                    GUI.DrawTexture(new Rect(_offset.x + r.x * _scale, _offset.y + r.y * _scale, r.width * _scale, r.height * _scale), _soft);
+                }
+            }
+            GUI.color = old;
+        }
+
+        void DrawFx()
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            var old = GUI.color;
+            foreach (var f in _fx)
+            {
+                float k = Mathf.Clamp01((Now - f.T0) / FxLife);
+                float r = f.R * (0.35f + 0.9f * (1f - (1f - k) * (1f - k)));
+                GUI.color = new Color(f.C.r, f.C.g, f.C.b, (1f - k) * 0.9f);
+                GUI.DrawTexture(V(new Rect(f.P.x - r, f.P.y - r, r * 2, r * 2)), _ring);
+            }
+            GUI.color = old;
         }
 
         void DrawHeader()
@@ -729,14 +844,16 @@ namespace Reflex
             Text(new Rect(0, 80, 1920, 160), "REFLEX AGE", Huge, Pal.Sky);
             Text(new Rect(0, 230, 1920, 60), "5 quick reflex tests. One minute. How old are your hands?", Mid, Color.white);
             float blink = Mathf.Repeat(Time.time, 1.1f) < 0.75f ? 1f : 0.25f;
-            Text(new Rect(0, 310, 1920, 100), "CLICK TO START", Big, new Color(1, 1, 1, blink));
+            Text(new Rect(0, 300, 1920, 100), "CLICK TO START", Big, new Color(1, 1, 1, blink));
             string[] tests = { "1  GO!  -  reaction time", "2  FLICK  -  aim speed", "3  FAKE-OUT  -  self-control", "4  TIMING  -  precision", "5  SPOT IT  -  visual search" };
-            for (int i = 0; i < tests.Length; i++) Text(new Rect(220, 470 + i * 56, 760, 56), tests[i], Small, Color.white);
-            Text(new Rect(1060, 440, 700, 56), "TODAY'S TOP 10", Small, Pal.Gold);
             var top = _board.Top(Leaderboard.Today, 10);
-            if (top.Count == 0) Text(new Rect(1060, 496, 700, 56), "No scores yet - be the first!", Small, Color.white);
+            string dare = top.Count > 0 ? $"TODAY'S BEST:  {top[0].name}  -  reflex age {top[0].kills}.  Can you beat it?" : "First player today sets the score to beat!";
+            Text(new Rect(0, 395, 1920, 50), dare, Mid, Pal.Gold);
+            for (int i = 0; i < tests.Length; i++) Text(new Rect(220, 500 + i * 56, 760, 56), tests[i], Small, Color.white);
+            Text(new Rect(1060, 470, 700, 56), "TODAY'S TOP 10", Small, Pal.Gold);
+            if (top.Count == 0) Text(new Rect(1060, 526, 700, 56), "No scores yet - be the first!", Small, Color.white);
             for (int i = 0; i < top.Count; i++)
-                Text(new Rect(1060, 496 + i * 46, 760, 46), $"{i + 1,2}.  {top[i].name}   {top[i].score,4} pts   age {top[i].kills}", Small, i == 0 ? Pal.Gold : Color.white);
+                Text(new Rect(1060, 526 + i * 44, 760, 44), $"{i + 1,2}.  {top[i].name}   {top[i].score,4} pts   age {top[i].kills}", Small, i == 0 ? Pal.Gold : Color.white);
             Text(new Rect(0, 1000, 1920, 50), "Just for fun - not a medical or real-age test. Results vary with screen and mouse.", Center, Pal.Dim);
         }
 
@@ -755,20 +872,32 @@ namespace Reflex
 
         void DrawResult()
         {
+            // reveal: the age counts down from 75 and lands at RevealAt, then the rest fades in
+            float rt = Now - _resultAt;
+            float k = Mathf.Clamp01(rt / RevealAt);
+            int shown = _revealed ? _age : Mathf.RoundToInt(Mathf.Lerp(75f, _age, 1f - (1f - k) * (1f - k) * (1f - k)));
+            float after = _revealed ? Mathf.Clamp01((rt - RevealAt) / 0.35f) : 0f;
             Text(new Rect(80, 40, 900, 60), "YOUR REFLEX AGE", Mid, Pal.Dim);
-            Text(new Rect(80, 90, 900, 220), _age.ToString(), new GUIStyle(Huge) { fontSize = Huge.fontSize * 2 }, Pal.Gold);
-            Text(new Rect(80, 310, 900, 70), Tier(_mean), Big, Color.white);
-            Text(new Rect(80, 380, 900, 50), $"{_score} pts   -   #{_lastRank} today", Mid, Color.white);
+            Text(new Rect(80, 90, 900, 220), shown.ToString(), Giant, _revealed ? Pal.Gold : Color.white);
+            Text(new Rect(80, 310, 900, 70), Tier(_mean), Big, new Color(1, 1, 1, after));
+            if (_newBest)
+            {
+                float pulse = 0.75f + 0.25f * Mathf.Sin(Time.time * 8f);
+                Text(new Rect(80, 380, 900, 50), $"{_score} pts   -   NEW #1 TODAY!", Mid, new Color(Pal.Gold.r, Pal.Gold.g, Pal.Gold.b, after * pulse));
+            }
+            else Text(new Rect(80, 380, 900, 50), $"{_score} pts   -   #{_lastRank} today", Mid, new Color(1, 1, 1, after));
 
-            // per-test bars
+            // per-test bars fill one after another
             for (int i = 0; i < _tests.Length; i++)
             {
                 var t = _tests[i];
                 float y = 470 + i * 70;
+                float f = Mathf.Clamp01((rt - 0.15f - i * 0.12f) / 0.45f);
+                f = 1f - (1f - f) * (1f - f);
                 Text(new Rect(100, y, 260, 50), t.Name, Small, Color.white);
                 Fill(new Rect(360, y + 12, 400, 26), new Color(1, 1, 1, 0.12f));
-                Fill(new Rect(360, y + 12, 400 * t.Score01, 26), t.Score01 >= 0.7f ? Pal.Go : t.Score01 >= 0.4f ? Pal.Sky : Pal.Stop);
-                Text(new Rect(780, y, 400, 50), t.Stat, Small, Pal.Dim);
+                Fill(new Rect(360, y + 12, 400 * t.Score01 * f, 26), t.Score01 >= 0.7f ? Pal.Go : t.Score01 >= 0.4f ? Pal.Sky : Pal.Stop);
+                Text(new Rect(780, y, 400, 50), t.Stat, Small, new Color(1, 1, 1, 0.6f * f));
             }
 
             // illustrative curve: flat to 24, then slowly down; your dot at your reflex age
@@ -782,8 +911,11 @@ namespace Reflex
             }
             float ya = box.y + 40 + (1f - Curve(_age)) * (box.height - 110);
             float xa = box.x + 30 + (Mathf.Clamp(_age, 16, 60) - 16) / 44f * (box.width - 60);
-            Disc(new Vector2(xa, ya), 16, Pal.Gold);
-            Text(new Rect(xa - 60, ya - 60, 120, 40), "YOU", Center, Pal.Gold);
+            if (_revealed)
+            {
+                Disc(new Vector2(xa, ya), 16, Pal.Gold);
+                Text(new Rect(xa - 60, ya - 60, 120, 40), "YOU", Center, Pal.Gold);
+            }
             Text(new Rect(box.x, box.yMax - 60, box.width, 40), "age 16                                    60", Center, Pal.Dim);
             Text(new Rect(1050, 425, 880, 34), "Esports study: in-game reaction speed starts to slow at 24", Center, Pal.Dim);
             Text(new Rect(1050, 459, 880, 34), "(Thompson et al., PLOS ONE 2014)", Center, Pal.Dim);
