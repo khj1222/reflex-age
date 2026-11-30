@@ -1,0 +1,57 @@
+# Reflex Age
+
+**Five 10-second reflex tests. One minute. How old are your hands?**
+
+A walk-up mini game for an esports booth, made for the Cloud9 × JetBrains *Sky's The Limit* hackathon
+(Category 3, Event Mini Game). Mouse only, about one minute per player, and an offline daily leaderboard
+that keeps the line coming back.
+
+![Result screen](docs/result.png)
+
+## The five tests
+| # | test | what it measures |
+|---|---|---|
+| 1 | **GO!** Wait for green, then click (best of 3, false starts cost points) | reaction time |
+| 2 | **FLICK** Hit 8 targets as fast as you can | aim speed |
+| 3 | **FAKE-OUT** Click green circles, never the red squares | self-control under speed |
+| 4 | **TIMING** Stop the sliding bar on the gold line (it gets faster) | timing precision |
+| 5 | **SPOT IT** Find the one tile with a different shade | visual search |
+
+Your five scores become a 0–1000 score and a just-for-fun **reflex age** (`18 + (1 − mean) × 45`).
+It is shown on an illustrative curve that stays flat until 24, after Thompson, Blair & Henrey (2014),
+*Over the Hill at 24: Persistent Age-Related Cognitive-Motor Decline in Reaction Times in an Ecologically Valid Video Game Task Begins in Early Adulthood*,
+PLOS ONE 9(4): e94215. **This is entertainment, not a medical or real-age test**, and the game says so on screen.
+
+## Built for a booth
+- **No tutorial needed.** Each test explains itself in one line, and there is nothing to hand over but a mouse.
+- **Fast turnover.** 45–60 s of tests plus the result, then back to the title after 8 s, or when idle.
+- **A reason to come back.** Today's top 10 and "TODAY'S BEST … can you beat it?" are on the title screen, and beating it gets a "NEW #1 TODAY!" moment.
+- **Attract mode.** The sky backdrop keeps moving while nobody is playing.
+- **Offline.** Scores are a JSON file on disk with no network. Staff quit by holding Esc for 1.5 s.
+- **No third-party assets.** Every visual and sound is generated from code at runtime. There is no Riot or Cloud9 art, logo or data.
+
+## Play it (Windows 10/11, x64)
+1. Download `ReflexAge-win64.zip` from [Releases](../../releases).
+2. Unzip and run `Reflex.exe`. It runs full-screen at 1920×1080 and letterboxes on other sizes.
+3. Click to start. Enter initials with the +/− buttons or the keyboard, then Enter.
+
+Leaderboard file: `%USERPROFILE%\AppData\LocalLow\DefaultCompany\Reflex\leaderboard.json`. Override it with `-board <path>`.
+
+## Build from source
+Unity **6000.6.10f1** (6.6), built-in render pipeline. Open this folder in Unity, then use menu **Reflex → Build Windows**. Or from the command line:
+```
+Unity -batchmode -nographics -projectPath . -executeMethod Reflex.EditorTools.BuildScript.BuildWindows -quit
+```
+The output is `Build/Win/Reflex.exe`. The scene is empty because the game builds itself at runtime (`Assets/Scripts/Reflex.cs`).
+
+## Headless bot players (balance and soak testing)
+```
+Reflex.exe -batchmode -nographics -autoplay 8 -bot pro|avg|slow -speed 30 -seed 1 -board tmp.json -logFile out.log
+```
+Simulated players with different reaction, aim and accuracy profiles play full runs at up to 30× speed.
+Each run logs one `[ROUND]` line: score, reflex age, length, the result of each test, and managed memory.
+Latest check (8 rounds per profile): pro age 20–22 in 42–45 s, avg age 31–35 in 47–52 s, slow age 48–57 in 58–69 s.
+Memory stayed flat at about 0.6 MB.
+
+## License
+[MIT](LICENSE)
