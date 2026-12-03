@@ -21,7 +21,11 @@ namespace Reflex.EditorTools
         {
             EnsureScene();
             EnsureMaterial();
+            EnsureIcon();
             PlayerSettings.productName = "Reflex";
+            PlayerSettings.SplashScreen.showUnityLogo = false;
+            PlayerSettings.SplashScreen.show = false; // ignored where the licence requires the splash
+            PlayerSettings.SplashScreen.backgroundColor = new Color(0.03f, 0.05f, 0.11f);
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
             PlayerSettings.defaultScreenWidth = 1920;
             PlayerSettings.defaultScreenHeight = 1080;
@@ -52,6 +56,36 @@ namespace Reflex.EditorTools
             m.SetFloat("_Glossiness", 0.15f);
             AssetDatabase.CreateAsset(m, path);
             AssetDatabase.SaveAssets();
+        }
+
+        /// App icon drawn from code (no image assets): night-blue tile, sky disc, gold ring.
+        static void EnsureIcon()
+        {
+            const string path = "Assets/Editor/Icon.png";
+            if (!File.Exists(path))
+            {
+                const int n = 256;
+                var t = new Texture2D(n, n, TextureFormat.RGBA32, false);
+                var bg = new Color(0.05f, 0.09f, 0.17f); var sky = new Color(0.45f, 0.82f, 1f); var gold = new Color(1f, 0.84f, 0.35f);
+                float c = n / 2f;
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                    {
+                        // rounded square, radius 48
+                        float qx = Mathf.Max(Mathf.Abs(x + 0.5f - c) - (c - 48), 0), qy = Mathf.Max(Mathf.Abs(y + 0.5f - c) - (c - 48), 0);
+                        float tile = Mathf.Clamp01(48 - Mathf.Sqrt(qx * qx + qy * qy));
+                        float d = Mathf.Sqrt((x + 0.5f - c) * (x + 0.5f - c) + (y + 0.5f - c) * (y + 0.5f - c));
+                        var col = bg;
+                        col = Color.Lerp(col, gold, Mathf.Clamp01(Mathf.Min(d - 78, 100 - d)));  // ring 78..100
+                        col = Color.Lerp(col, sky, Mathf.Clamp01(52 - d));                       // disc r52
+                        col.a = tile;
+                        t.SetPixel(x, y, col);
+                    }
+                File.WriteAllBytes(path, t.EncodeToPNG());
+                AssetDatabase.ImportAsset(path);
+            }
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (icon != null) PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
         }
 
         static void EnsureScene()

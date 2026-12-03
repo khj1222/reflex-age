@@ -6,6 +6,8 @@ A walk-up mini game for an esports booth, made for the Cloud9 × JetBrains *Sky'
 (Category 3, Event Mini Game). Mouse only, about one minute per player, and an offline daily leaderboard
 that keeps the line coming back.
 
+![Title screen with today's top 10](docs/title.png)
+
 ![Result screen](docs/result.png)
 
 ## The five tests
@@ -22,6 +24,8 @@ It is shown on an illustrative curve that stays flat until 24, after Thompson, B
 *Over the Hill at 24: Persistent Age-Related Cognitive-Motor Decline in Reaction Times in an Ecologically Valid Video Game Task Begins in Early Adulthood*,
 PLOS ONE 9(4): e94215. **This is entertainment, not a medical or real-age test**, and the game says so on screen.
 
+![The five tests](docs/tests.png)
+
 ## Built for a booth
 - **No tutorial needed.** Each test explains itself in one line, and there is nothing to hand over but a mouse.
 - **Fast turnover.** 45–60 s of tests plus the result, then back to the title after 8 s, or when idle.
@@ -29,6 +33,8 @@ PLOS ONE 9(4): e94215. **This is entertainment, not a medical or real-age test**
 - **Attract mode.** The sky backdrop keeps moving while nobody is playing.
 - **Offline.** Scores are a JSON file on disk with no network. Staff quit by holding Esc for 1.5 s.
 - **No third-party assets.** Every visual and sound is generated from code at runtime. There is no Riot or Cloud9 art, logo or data.
+  Text uses Bahnschrift, which ships with Windows 10/11 and is loaded from the system at runtime (nothing is bundled);
+  it falls back to Segoe UI, then to Unity's default font.
 
 ## Play it (Windows 10/11, x64)
 1. Download `ReflexAge-win64.zip` from [Releases](../../releases).
@@ -50,6 +56,12 @@ Reflex.exe -batchmode -nographics -autoplay 8 -bot pro|avg|slow -speed 30 -seed 
 ```
 Simulated players with different reaction, aim and accuracy profiles play full runs at up to 30× speed.
 Each run logs one `[ROUND]` line: score, reflex age, length, the result of each test, and managed memory.
+`-batchmode` skips drawing, so to exercise the UI too, run the same command without `-batchmode -nographics`.
+
+Screenshots without a visible window: add `-shots <dir>` (forces 1× speed). The game draws its UI into an
+off-screen texture and saves the title, each test intro and test, the result and the leaderboard as PNG files.
+This needs a graphics device, so run it windowed. `tools/hidden-desktop.ps1 -Exe <path to Reflex.exe> -ArgLine "..."`
+runs it on a separate, never-shown Windows desktop so no window appears.
 Latest check (8 rounds per profile): pro age 20–22 in 42–45 s, avg age 31–35 in 47–52 s, slow age 48–57 in 58–69 s.
 Memory stayed flat at about 0.6 MB.
 
