@@ -69,6 +69,8 @@ namespace Reflex
         public float Score01;     // 0..1 for the result card
         public string Stat = "";  // human-readable measurement
         public bool Done;
+        public bool TimedOut;     // hit the hard cap (walk-away guard)
+        protected const float Cap = 15f;
         // bot plan: when (game time) and where to click
         public float BotAt = float.MaxValue;
         public Vector2 BotPos;
@@ -170,9 +172,10 @@ namespace Reflex
         public override string Name => "FLICK";
         public override string Hint => "Click each target as fast as you can";
         const int Count = 8; const float R = 48f;
-        int _i, _miss; float _shownAt, _sum; Vector2 _pos;
+        const float MissTime = 1.1f; // an unhit target costs the zero-score time, so timing out never pays
+        int _i, _miss; float _shownAt, _sum, _begunAt; Vector2 _pos;
 
-        public override void Begin(Game g) { _i = 0; _miss = 0; _sum = 0; Next(g, g.Now); }
+        public override void Begin(Game g) { _i = 0; _miss = 0; _sum = 0; _begunAt = g.Now; Next(g, g.Now); }
 
         void Next(Game g, float now)
         {
@@ -190,6 +193,13 @@ namespace Reflex
 
         public override void Step(Game g, float now, bool click, Vector2 p)
         {
+            if (now - _begunAt > Cap)
+            {
+                int left = Count - _i;
+                _miss += left; _sum += left * MissTime;
+                TimedOut = true; NoPlan(); Finish();
+                return;
+            }
             if (!click) return;
             if ((p - _pos).magnitude <= R * 1.15f)
             {
@@ -412,9 +422,10 @@ namespace Reflex
         const int Rounds = 5;
         static readonly int[] N = { 4, 5, 5, 6, 6 };
         static readonly float[] Delta = { 0.2f, 0.15f, 0.12f, 0.09f, 0.075f };
-        int _r, _odd, _wrong; float _shownAt, _sum; Color _base, _oddC; float _flash;
+        const float MissTime = 3f; // an unfound tile costs the zero-score time, so timing out never pays
+        int _r, _odd, _wrong; float _shownAt, _sum, _begunAt; Color _base, _oddC; float _flash;
 
-        public override void Begin(Game g) { _r = 0; _sum = 0; _wrong = 0; Next(g, g.Now); }
+        public override void Begin(Game g) { _r = 0; _sum = 0; _wrong = 0; _begunAt = g.Now; Next(g, g.Now); }
 
         Rect Cell(int k)
         {
@@ -442,6 +453,13 @@ namespace Reflex
 
         public override void Step(Game g, float now, bool click, Vector2 p)
         {
+            if (now - _begunAt > Cap)
+            {
+                int left = Rounds - _r;
+                _wrong += left; _sum += left * MissTime;
+                TimedOut = true; NoPlan(); Finish();
+                return;
+            }
             if (!click) return;
             int n = N[_r];
             for (int k = 0; k < n * n; k++)
@@ -653,6 +671,7 @@ namespace Reflex
             _ti = 0;
             _round++;
             _saved = false; _slot = 0; _initials[0] = _initials[1] = _initials[2] = 'A';
+            _lastClickAt = Now;
             ToStage(Stage.Intro);
         }
 
@@ -672,13 +691,15 @@ namespace Reflex
             if (_auto)
             {
                 var parts = new List<string>();
-                foreach (var t in _tests) parts.Add($"{t.Name}={t.Score01:F2}({t.Stat})");
+                foreach (var t in _tests) parts.Add($"{t.Name}={t.Score01:F2}({t.Stat})" + (t.TimedOut ? "[CAP]" : ""));
                 Debug.Log($"[ROUND] {_round} bot={_botKind} len={Now - _runStart:F1}s score={_score} age={_age} " + string.Join(" ", parts) +
                           $" objs={FindObjectsByType<Transform>().Length} mem={GC.GetTotalMemory(false) / 1024}KB");
             }
         }
 
         float _runStart;
+        float _lastClickAt;
+        const float IdleQuit = 20f; // no click this long mid-run: player walked away, back to title unsaved
 
         void SaveScore(string name)
         {
@@ -750,6 +771,13 @@ namespace Reflex
                 Burst(new Vector2(520, 200), Pal.Gold, 420f);
             }
             bool click = GetClick(out var p);
+            if (click) _lastClickAt = Now;
+            if ((_stage == Stage.Intro || _stage == Stage.Test) && Now - _lastClickAt > IdleQuit)
+            {
+                Debug.Log($"[IDLE] round {_round} abandoned in test {_ti} after {IdleQuit:0}s without a click");
+                ToStage(Stage.Title);
+                return;
+            }
             switch (_stage)
             {
                 case Stage.Title:
