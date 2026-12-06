@@ -28,7 +28,10 @@ PLOS ONE 9(4): e94215. **This is entertainment, not a medical or real-age test**
 
 ## Built for a booth
 - **No tutorial needed.** Each test explains itself in one line, and there is nothing to hand over but a mouse.
-- **Fast turnover.** 45–60 s of tests plus the result, then back to the title after 8 s, or when idle.
+- **Fast turnover.** 45–60 s of tests plus the result. After the score is saved, the game returns to the title after 8 s or on a click.
+  If nobody enters initials, the result saves itself after 40 s (as "AAA" or whatever was typed).
+- **Walk-away safe.** FLICK and SPOT IT end after 15 s, and unhit targets and tiles count as misses.
+  A run with no click for 20 s goes back to the title without saving.
 - **A reason to come back.** Today's top 10 and "TODAY'S BEST … can you beat it?" are on the title screen, and beating it gets a "NEW #1 TODAY!" moment.
 - **Attract mode.** The sky backdrop keeps moving while nobody is playing.
 - **Offline.** Scores are a JSON file on disk with no network. Staff quit by holding Esc for 1.5 s.
@@ -62,8 +65,17 @@ Screenshots without a visible window: add `-shots <dir>` (forces 1× speed). The
 off-screen texture and saves the title, each test intro and test, the result and the leaderboard as PNG files.
 This needs a graphics device, so run it windowed. `tools/hidden-desktop.ps1 -Exe <path to Reflex.exe> -ArgLine "..."`
 runs it on a separate, never-shown Windows desktop so no window appears.
-Latest check (8 rounds per profile): pro age 20–22 in 42–45 s, avg age 31–35 in 47–52 s, slow age 48–57 in 58–69 s.
+Latest check (v0.3.0, 8 rounds per profile, seed 1, speed 30): pro age 20–23 in 41–46 s, avg age 29–35 in 45–53 s,
+slow age 46–54 in 54–61 s, 0 exceptions.
 Memory stayed flat at about 0.6 MB.
+
+## How it was made
+- v0.1.0–v0.2.0 were written with Claude Code in a terminal, outside a JetBrains IDE.
+- From v0.3.0 the project is developed in JetBrains Rider. Unity's external script editor is Rider
+  (`com.unity.ide.rider` 3.1.1), and the Rider project files (`.idea`) are committed.
+- The booth walk-away fix in v0.3.0 was made by Claude Code running as the agent in JetBrains Air inside Rider,
+  from one prompt. The diff was reviewed in Air before commits `ddb39e6` and `c75e343`.
+- This README update was also made with the Air agent in Rider.
 
 ## License
 [MIT](LICENSE)
