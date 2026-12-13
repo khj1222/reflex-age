@@ -565,6 +565,7 @@ namespace Reflex
             }
             Sfx.Init(gameObject, !_auto);
             var cam = new GameObject("Camera").AddComponent<Camera>();
+            cam.gameObject.AddComponent<AudioListener>(); // without a listener Unity plays no sound
             cam.transform.SetParent(transform, false);
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Pal.Bg;
