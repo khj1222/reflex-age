@@ -18,6 +18,7 @@ what the agent was asked to do, what changed, how it was checked, and what the t
 | [`2d10b6c`](https://github.com/khj1222/reflex-age/commit/2d10b6c) | README brought in line with the code | README +14/−2 | – |
 | [`dd25ab4`](https://github.com/khj1222/reflex-age/commit/dd25ab4) | The game makes sound for the first time | Reflex.cs +1 | v0.3.1 |
 | [`fa41674`](https://github.com/khj1222/reflex-age/commit/fa41674) | Softer sound effects, broken "mistake" sound fixed | Sfx.cs +13/−4 | v0.3.1 |
+| [`bb244ab`](https://github.com/khj1222/reflex-age/commit/bb244ab) | README wording matched to the v0.3.1 code | README +11/−9 | – |
 
 The Air sessions for the first two commits and for `dd25ab4` are in the demo video, from 1:23 to 2:17: https://youtu.be/lcaua8lKx-M
 
@@ -25,8 +26,9 @@ The Air sessions for the first two commits and for `dd25ab4` are in the demo vid
 
 1. **One prompt, one problem.** The two prompts quoted below name the problem and say what must stay the same.
 2. **The agent edits in Air.** Its diff is shown in Air, inside Rider.
-3. **Review.** I reviewed the diffs in Air: the first two (`ddb39e6`, `c75e343`) before the commit. The other three prompts also asked for the
-   commit, so the agent committed within seconds of its edit and I read those diffs afterwards.
+3. **Review.** I reviewed the diffs in Air: the first two (`ddb39e6`, `c75e343`) before the commit. The next three prompts also asked for the
+   commit, so the agent committed within seconds of its edit and I read those diffs afterwards. The last README fix (`bb244ab`) used two
+   prompts: one to show the diff, one to commit.
 4. **The agent commits**, with one topic per commit.
 5. **Check outside the IDE.** Claude Code, outside Rider, builds the game without a window and runs bot players: simulated players of three
    skill levels who play full runs at 30× speed. If a fix changes the balance by accident, their scores move.
@@ -103,5 +105,5 @@ Compared with the terminal, I found it easier to check the diffs in Air.
 
 ## Limits
 
-- The JetBrains part is small next to the whole game: three code commits, one README commit and one settings commit.
+- The JetBrains part is small next to the whole game: three code commits, two README commits and one settings commit.
 - Finding the sound bug, headless builds, bot runs and releases were done with Claude Code outside Rider.
