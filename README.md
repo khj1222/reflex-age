@@ -13,7 +13,7 @@ that keeps the line coming back.
 ## The five tests
 | # | test | what it measures |
 |---|---|---|
-| 1 | **GO!** Wait for green, then click (best of 3, false starts cost points) | reaction time |
+| 1 | **GO!** Wait for green, then click (3 tries, the median time counts; false starts cost points and repeat the try) | reaction time |
 | 2 | **FLICK** Hit 8 targets as fast as you can | aim speed |
 | 3 | **FAKE-OUT** Click green circles, never the red squares | self-control under speed |
 | 4 | **TIMING** Stop the sliding bar on the gold line (it gets faster) | timing precision |
@@ -28,20 +28,20 @@ PLOS ONE 9(4): e94215. **This is entertainment, not a medical or real-age test**
 
 ## Built for a booth
 - **No tutorial needed.** Each test explains itself in one line, and there is nothing to hand over but a mouse.
-- **Fast turnover.** 45–60 s of tests plus the result. After the score is saved, the game returns to the title after 8 s or on a click.
+- **Fast turnover.** 41–61 s of tests plus the result. After the score is saved, the game returns to the title after 8 s or on a click.
   If nobody enters initials, the result saves itself after 40 s (as "AAA" or whatever was typed).
 - **Walk-away safe.** FLICK and SPOT IT end after 15 s, and unhit targets and tiles count as misses.
-  A run with no click for 20 s goes back to the title without saving.
+  An unfinished run with no click for 20 s goes back to the title without saving.
 - **A reason to come back.** Today's top 10 and "TODAY'S BEST … can you beat it?" are on the title screen, and beating it gets a "NEW #1 TODAY!" moment.
 - **Attract mode.** The sky backdrop keeps moving while nobody is playing.
 - **Offline.** Scores are a JSON file on disk with no network. Staff quit by holding Esc for 1.5 s.
-- **No third-party assets.** Every visual and sound is generated from code at runtime. There is no Riot or Cloud9 art, logo or data.
+- **No third-party assets.** Every in-game visual and sound is generated from code at runtime, and the build script draws the app icon. There is no Riot or Cloud9 art, logo or data.
   Text uses Bahnschrift, which ships with Windows 10/11 and is loaded from the system at runtime (nothing is bundled);
   it falls back to Segoe UI, then to Unity's default font.
 
 ## Play it (Windows 10/11, x64)
 1. Download `ReflexAge-win64.zip` from [Releases](../../releases).
-2. Unzip and run `Reflex.exe`. It runs full-screen at 1920×1080 and letterboxes on other sizes.
+2. Unzip and run `Reflex.exe`. It runs full-screen and scales its 16:9 layout to fit the display.
 3. Click to start. Enter initials with the +/− buttons or the keyboard, then Enter.
 
 Leaderboard file: `%USERPROFILE%\AppData\LocalLow\DefaultCompany\Reflex\leaderboard.json`. Override it with `-board <path>`.
@@ -55,9 +55,10 @@ The output is `Build/Win/Reflex.exe`. The scene is empty because the game builds
 
 ## Headless bot players (balance and soak testing)
 ```
-Reflex.exe -batchmode -nographics -autoplay 8 -bot pro|avg|slow -speed 30 -seed 1 -board tmp.json -logFile out.log
+Reflex.exe -batchmode -nographics -autoplay 8 -bot avg -speed 30 -seed 1 -board tmp.json -logFile out.log
 ```
-Simulated players with different reaction, aim and accuracy profiles play full runs at up to 30× speed.
+Use `pro` or `slow` instead of `avg` for the other profiles.
+Simulated players with different reaction, aim and accuracy profiles play full runs much faster than real time (`-speed 30` runs 30 simulation steps per frame).
 Each run logs one `[ROUND]` line: score, reflex age, length, the result of each test, and managed memory.
 `-batchmode` skips drawing, so to exercise the UI too, run the same command without `-batchmode -nographics`.
 
@@ -65,7 +66,7 @@ Screenshots without a visible window: add `-shots <dir>` (forces 1× speed). The
 off-screen texture and saves the title, each test intro and test, the result and the leaderboard as PNG files.
 This needs a graphics device, so run it windowed. `tools/hidden-desktop.ps1 -Exe <path to Reflex.exe> -ArgLine "..."`
 runs it on a separate, never-shown Windows desktop so no window appears.
-Latest check (v0.3.0, 8 rounds per profile, seed 1, speed 30): pro age 20–23 in 41–46 s, avg age 29–35 in 45–53 s,
+Latest check (v0.3.1, 8 rounds per profile, seed 1, speed 30): pro age 20–23 in 41–46 s, avg age 29–35 in 45–53 s,
 slow age 46–54 in 54–61 s, 0 exceptions.
 Memory stayed flat at about 0.6 MB.
 
@@ -75,7 +76,8 @@ Memory stayed flat at about 0.6 MB.
   (`com.unity.ide.rider` 3.1.1), and the Rider project files (`.idea`) are committed.
 - The booth walk-away fix in v0.3.0 was made by Claude Code running as the agent in JetBrains Air inside Rider,
   from one prompt. The diff was reviewed in Air before commits `ddb39e6` and `c75e343`.
-- This README update was also made with the Air agent in Rider.
+- v0.3.1 fixed the missing sound (`dd25ab4`, no AudioListener) and made the generated sound effects softer (`fa41674`). Both were made with the Air agent in Rider.
+- The README updates were also made with the Air agent in Rider.
 
 ## License
 [MIT](LICENSE)
